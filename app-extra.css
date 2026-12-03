@@ -1,0 +1,139 @@
+/* =====================================================================
+   Flexarium · 추가 화면 스타일 (모바일 기준으로 작성, 넓은 화면은 아래 미디어쿼리)
+   ===================================================================== */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+header{padding-top:env(safe-area-inset-top)}
+.container{padding-left:max(clamp(18px,5vw,72px),env(safe-area-inset-left));padding-right:max(clamp(18px,5vw,72px),env(safe-area-inset-right))}
+.loginEntry[hidden]{display:none}
+.avatar.big{display:grid;place-items:center;width:48px;height:48px;font-size:22px;flex:none}
+
+/* 알림 (popover: 열린 시트 위에도 보임) */
+#toast,#actionToast{position:fixed;inset:auto auto calc(84px + env(safe-area-inset-bottom)) 50%;margin:0;transform:translateX(-50%);border:0;z-index:9}
+#toast{max-width:min(92vw,440px)}
+#actionToast{display:flex;align-items:center;gap:10px;width:min(94vw,460px);padding:12px 12px 12px 15px;background:#2b2a22;color:#f2e6cb;border:1px solid #8a7653;border-radius:10px;box-shadow:0 8px 28px #000a;font-size:14px;line-height:1.4}
+#actionToast[hidden]{display:none}
+#actionToast span{flex:1}
+#actionToast #atX{color:#b5ad98;padding:4px}
+
+/* 버튼·입력 */
+.gold.small{padding:7px 11px;font-size:13px;white-space:nowrap}
+.gold.wide{display:block;width:100%;margin-top:8px;padding:13px}
+.gold.danger{background:#d98d7a}
+.gold:disabled{opacity:.6}
+.linkbtn{color:#efcf90;text-decoration:underline;text-underline-offset:3px;padding:0;font-size:inherit}
+.checkline{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:14px;line-height:1.45}
+.checkline input{margin-top:3px;accent-color:#ddc79b;flex:none}
+.formerr{margin:4px 0 8px;font-size:13px;color:#f0a28e}
+.formerr:empty{display:none}
+.formerr.ok{color:#a9d39a}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.formgrid .formlabel .field{margin-top:4px}
+.inline{display:flex;gap:7px;align-items:flex-start}
+.inline .field{flex:1}
+.inline .subtle{margin:0;white-space:nowrap;padding:10px 12px}
+textarea.field{resize:vertical;min-height:72px}
+#langFilterWrap[hidden]{display:none}
+.adminLink{margin-left:12px;color:#a5a69a;font:12px system-ui}
+
+/* 금테두리 (구독 또는 영상 보상) */
+.goldBorder{border:2px solid #e8c473!important;box-shadow:0 0 0 1px #e8c47355,0 0 18px #e8c47333}
+.visual.goldBorder{border-radius:10px}
+
+/* 상세·댓글 */
+.ownerbar{display:flex;gap:6px;margin:6px 0}
+.ownerbar .subtle{margin:0;padding:6px 12px;font-size:13px}
+.ownerbar .reportbtn{margin-left:auto;color:#c4a59c}
+.origLang{display:inline-block;margin:2px 0 4px;font-size:12px;color:#cdb98f;border:1px solid #5d5341;border-radius:4px;padding:1px 6px}
+.comment .delc{font-size:12px;margin-left:6px;color:#bfa58f}
+.emptyState{grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 0}
+
+/* 작성 */
+.draftBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#33301f;border:1px solid #7a6847;border-radius:8px;padding:9px 11px;margin-bottom:12px;font-size:13.5px}
+.draftBar span{flex:1}
+.draftBar .subtle{margin:0;padding:5px 10px}
+.photoBtns{display:flex;gap:7px;margin:8px 0 2px}
+.photoBtns .subtle{margin:0;padding:8px 13px;font-size:13.5px;cursor:pointer}
+.photoBtns [hidden]{display:none}
+.filebtn{position:relative;display:inline-block;border:1px solid #6d6149;background:#332f24;color:#ecd8ae}
+.filebtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.filebtn:focus-within{outline:2px solid #e5c697;outline-offset:2px}
+
+/* 로그인·약관 */
+.authNote{background:#3a3424;border:1px solid #7a6847;color:#f2dfb6;border-radius:7px;padding:9px 11px;font-size:13.5px;margin:8px 0}
+.demoNote{margin-top:14px;font-size:12px;color:#a8a999;text-align:center}
+.demoCode{background:#2e3a2c;border:1px dashed #7ea36f;border-radius:7px;padding:9px 11px;font-size:13.5px;color:#d9ecd0}
+.demoCode b{font:700 18px ui-monospace,monospace;letter-spacing:3px;margin-left:6px}
+.codeInput{font:600 22px ui-monospace,monospace;letter-spacing:8px;text-align:center}
+
+/* 보관함 */
+.vaultBanner{background:#3b3322;border:1px solid #8a744b;border-radius:9px;padding:11px 12px;margin-bottom:14px}
+.vaultBanner p{font-size:13.5px;color:#f6e3ba;margin-bottom:8px}
+.profile{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.profile h2{font-size:20px}
+.row small{display:block;color:#aaa99b;font-size:12px;margin-top:2px}
+.linkrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.linkrow small{margin:0}
+#body h3{margin:16px 0 6px}
+hr{border:0;border-top:1px solid #3b3c33;margin:16px 0}
+
+/* 보상형 영상 (샘플) */
+.videoAd{display:grid;place-items:center;gap:6px;aspect-ratio:16/9;border:1px dashed #827352;border-radius:10px;background:#1b1c18;margin-bottom:12px}
+.videoAd small{letter-spacing:.12em;color:#c5b999;font-size:12px}
+.videoAd b{font:700 40px Georgia;color:#e8c473}
+
+/* 모바일: 아이폰에서 입력창 확대 방지, 안전 영역 */
+@media(max-width:720px){
+  .field,select,input,textarea{font-size:16px}
+  .localOptions{gap:10px 14px}
+  dialog{padding-bottom:env(safe-area-inset-bottom)}
+  .formgrid{gap:8px}
+}
+@media(max-width:360px){.formgrid{grid-template-columns:1fr}}
+/* 작은 화면 머리글: 브랜드·로그인 줄바꿈 방지 */
+#brand,.loginEntry{white-space:nowrap}
+@media(max-width:400px){#brand{font-size:16px;letter-spacing:1px;gap:8px}#brand i{width:26px;height:28px;font-size:20px}.headright{gap:8px}.loginEntry{padding:6px 4px;font-size:13px}}
+/* 라틴 문자 언어는 제목 자간을 덜 좁게 */
+:lang(en) h1,:lang(es) h1{letter-spacing:-1px}
+:lang(en) .feature h2,:lang(es) .feature h2{letter-spacing:-.4px}
+
+/* ===== 사용성 개선 (2026-12-03) ===== */
+/* 3) 시트가 열려 있을 때 알림은 화면 위쪽 */
+#toast.atTop,#actionToast.atTop{top:calc(12px + env(safe-area-inset-top));bottom:auto}
+/* 14) 비회원 아이콘 */
+.avatar.guest{display:grid;place-items:center;color:#d8c49c}
+.avatar.guest .icon{width:17px;height:17px}
+/* 6) 피드 설정(국가·언어·통화): 모바일에서는 한 줄 요약으로 접기 */
+.feedSettings summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;padding:9px 12px;margin-bottom:10px;border:1px solid #45463b;border-radius:8px;background:#1b1c18;font-size:14px;color:#ddd3bd}
+.feedSettings summary::-webkit-details-marker{display:none}
+.feedSettings[open] summary{margin-bottom:12px}
+.feedSettings[open] .chev{transform:rotate(180deg)}
+@media(min-width:721px){.feedSettings summary{display:none}}
+/* 7) 적용 중인 필터 */
+#activeFilters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:9px 12px;border:1px solid #6c5e42;border-radius:8px;background:#2a271d;font-size:13.5px;color:#e8d8b4}
+#activeFilters[hidden]{display:none}
+#activeFilters b{font-weight:600;color:#f3e3bd}
+#activeFilters .linkbtn{margin-left:auto}
+/* 8) 더 보기 */
+.moreBtn{grid-column:1/-1;text-align:center;margin:6px 0}
+/* 5) 분야 미선택 안내 그림 */
+#sphoto .fieldArt span{font-size:13px;color:#b9b19c;padding:0 16px;text-align:center}
+/* 6) 모바일: 분야 27개도 태그처럼 두 줄 가로 스크롤 */
+@media(max-width:720px){
+  .filterBlock #cats{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;overflow-x:auto;gap:7px;padding:6px 1px 8px;scrollbar-width:thin;scrollbar-color:#675e4d transparent}
+  #spot .feature{min-height:180px}
+}
+/* 4) 하단 메뉴가 내용을 가리지 않게
+      721~979px: 휴대폰처럼 화면 아래 가득 / 980px 이상: 머리글 가운데로 이동 */
+@media(min-width:721px) and (max-width:979px){
+  .bottom{bottom:0;left:0;right:0;transform:none;width:100%;border-radius:0;justify-content:space-around;border:0;border-top:1px solid #414238;padding:6px 4px calc(5px + env(safe-area-inset-bottom))}
+  .bottom button{flex:1;min-width:0}
+}
+@media(min-width:980px){
+  header{position:sticky;top:0;z-index:5}
+  .bottom{top:12px;bottom:auto;z-index:6;background:transparent;border:0;box-shadow:none;padding:0;gap:2px}
+  .bottom button{min-width:64px;padding:4px 8px;border-radius:8px}
+  .bottom button:hover{background:#26271f}
+  footer{padding-bottom:28px}
+  #wing{top:87px}
+}
