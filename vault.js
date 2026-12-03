@@ -13,7 +13,7 @@ const Vault = (() => {
   const cfg = window.BV_CONFIG || {};
   const useSupabase = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
   const TERMS = cfg.TERMS_VERSION || 'v1';
-  const MAX_IMAGES = 1;            // 카드당 사진 수. 여러 장으로 바꿀 때 schema.sql 의 max_images() 와 함께 수정
+  const MAX_IMAGES = 10;           // 카드당 사진 수. 바꿀 때 schema.sql 의 max_images() 와 함께 수정
   const BUCKET = 'card-images';
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const NICK_RE = /^[\p{L}\p{N}]{2,10}$/u, BANNED = /(관리자|운영자|ㅇㅇ)/;
@@ -29,6 +29,21 @@ const Vault = (() => {
   const fail = (error, extra) => ({ ok: false, error, ...extra });
   const emit = () => listeners.forEach(f => { try { f(me); } catch (e) { console.error(e); } });
   const nickRule = n => !NICK_RE.test(n || '') ? 'INVALID_NICKNAME' : BANNED.test(n) ? 'BANNED_NICKNAME' : null;
+
+  // 이 기기 안의 큰 저장소(IndexedDB): 체험 모드 사진과 작성 중 초안의 사진을 보관 (localStorage 5MB 한도 회피)
+  const idb = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error('NO_IDB'));
+      const r = indexedDB.open('flexarium-local', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    }));
+    const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => {
+      const t = db.transaction('kv', mode), req = fn(t.objectStore('kv'));
+      t.oncomplete = () => res(req ? req.result : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('STORAGE_FULL')); }); };
+    return { get: k => run('readonly', s => s.get(k)), set: (k, v) => run('readwrite', s => s.put(v, k)), del: k => run('readwrite', s => s.delete(k)) };
+  })();
 
   // 시제품 예시 환율 (기획서 3쪽, 2026-12-03 고정). 실서비스는 DB fx_rates 의 공시 환율 사용
   const FX = { date: '2026-12-03', krw: { KRW: 1, USD: 1400, JPY: 10, EUR: 1500 } };
@@ -48,7 +63,7 @@ const Vault = (() => {
   // A. 체험 모드 (이 브라우저 안의 가짜 서버)
   // =================================================================
   const Demo = (() => {
-    const KEY = 'bv2.db';
+    const KEY = 'bv2.db', demoUrls = new Map();
     const load = () => Object.assign({ users: [], posts: [], comments: [], reactions: [], reports: [], blocks: [], rights: [], codes: [] }, store.get(KEY, {}));
     const save = db => { if (!store.set(KEY, db)) throw new Error('STORAGE_FULL'); };
     const sid = () => store.get('bv2.session', null);
@@ -114,7 +129,8 @@ const Vault = (() => {
       },
       async signOut() { store.del('bv2.session'); return { ok: true }; },
       async setPreferences(locale, currency) { const db = load(), u = userOf(db, sid()); if (!u) return fail('NO_SESSION'); if (locale) u.locale = locale; if (currency) u.display_currency = currency; save(db); return { ok: true, user: profile(db, u) }; },
-      async listPosts() { const db = load(); return { ok: true, posts: db.posts.filter(visibleTo(db, sid())).sort((a, b) => b.created_at - a.created_at).map(p => publicPost(db, p)) }; },
+      async listPosts() { const db = load(), posts = db.posts.filter(visibleTo(db, sid())).sort((a, b) => b.created_at - a.created_at).map(p => publicPost(db, p));
+        await this.preloadImages(posts.flatMap(p => p.images || [])); return { ok: true, posts }; },
       async myReactions() { const db = load(); return Object.fromEntries(db.reactions.filter(r => r.user_id === sid()).map(r => [r.post_id, { respect: r.respect, vote: r.vote }])); },
       async createPost(i) {
         const db = load(), r = ready(db); if (r !== 'OK') return fail(r);
@@ -169,13 +185,17 @@ const Vault = (() => {
         db.rights = db.rights.filter(r => !(r.user_id === u.id && r.kind === kind)); if (on) db.rights.push({ user_id: u.id, kind, ends_at: Date.now() + 30 * 864e5 });
         save(db); return { ok: true, user: profile(db, u) }; },
       async grantPostGold(postId) { const db = load(), p = db.posts.find(x => x.id === postId && x.user_id === sid()); if (!p) return fail('NOT_FOUND'); p.gold_border = true; save(db); return { ok: true }; },
-      imageMaxSide: 1080,
+      imageMaxSide: 1280,
       async uploadImage(blob) {
-        const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
-        const path = sid() + '/' + uuid() + '.webp'; return store.set('bv2.img.' + path, url) ? { ok: true, path } : fail('STORAGE_FULL');
+        const path = sid() + '/' + uuid() + (blob.type === 'image/webp' ? '.webp' : '.jpg');
+        try { await idb.set('img:' + path, blob); demoUrls.set(path, URL.createObjectURL(blob)); return { ok: true, path }; }
+        catch { return fail('STORAGE_FULL'); }
       },
-      imageUrl: path => store.get('bv2.img.' + path, ''),
-      async removeImages(paths) { paths.forEach(p => store.del('bv2.img.' + p)); return { ok: true }; }
+      imageUrl: path => demoUrls.get(path) || store.get('bv2.img.' + path, ''),
+      async preloadImages(paths) {   // 화면에 그리기 전에 기기 저장소의 사진을 주소로 바꿔 둡니다
+        await Promise.all(paths.filter(p => !demoUrls.has(p)).map(async p => { try { const b = await idb.get('img:' + p); if (b) demoUrls.set(p, URL.createObjectURL(b)); } catch {} }));
+      },
+      async removeImages(paths) { for (const p of paths) { store.del('bv2.img.' + p); try { await idb.del('img:' + p); } catch {} const u = demoUrls.get(p); if (u) URL.revokeObjectURL(u); demoUrls.delete(p); } return { ok: true }; }
     };
   })();
 
@@ -302,6 +322,12 @@ const Vault = (() => {
     async uploadImage(blob) { if (!this.isMember()) return fail('IMAGE_MEMBERS_ONLY'); return B.uploadImage(blob); },
     imageUrl: path => (path ? B.imageUrl(path) : ''),
     removeImages: paths => (paths?.length ? B.removeImages(paths) : Promise.resolve({ ok: true })),
-    newKey: uuid
+    newKey: uuid,
+    // 작성 중 초안의 사진 (이 기기에만). 등록에 실패해도 사진이 남도록
+    draftPhotos: {
+      async save(blobs) { try { await idb.set('draft-photos', blobs); return true; } catch { return false; } },
+      async load() { try { return (await idb.get('draft-photos')) || []; } catch { return []; } },
+      async clear() { try { await idb.del('draft-photos'); } catch {} }
+    }
   };
 })();

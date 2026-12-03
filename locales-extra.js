@@ -156,3 +156,15 @@ catalog.push(...`
 가입을 마치려면 닉네임을 정해 주세요.|Choose a nickname to finish signing up.|登録を完了するにはニックネームを決めてください。|Elige un apodo para terminar el registro.
 계속하기|Continue|続ける|Continuar
 `.trim().split('\n').map(row=>row.split('|')));
+catalog.push(...`
+이전 사진|Previous photo|前の写真|Foto anterior
+다음 사진|Next photo|次の写真|Foto siguiente
+사진은 최대 {n}장까지, 첫 장이 대표 사진입니다. 사진이 없으면 분야 대표 이미지가 들어갑니다.|Add up to {n} photos. The first one is the cover. Without photos, the category image is used.|写真は最大{n}枚まで、1枚目がカバー写真です。写真がない場合はジャンルの画像が使われます。|Hasta {n} fotos. La primera es la portada. Sin fotos, se usa la imagen de la categoría.
+대표로|Make cover|カバーにする|Portada
+대표|Cover|カバー|Portada
+사진 준비 중…|Preparing photos…|写真を準備中…|Preparando fotos…
+최대 {n}장까지 올릴 수 있어요. {k}장만 추가했습니다.|You can add up to {n} photos. Only {k} were added.|最大{n}枚まで追加できます。{k}枚だけ追加しました。|Puedes añadir hasta {n} fotos. Solo se añadieron {k}.
+사진 올리는 중 ({i}/{n})|Uploading photos ({i}/{n})|写真をアップロード中（{i}/{n}）|Subiendo fotos ({i}/{n})
+사진은 최대 10장까지 올릴 수 있습니다.|You can upload up to 10 photos.|写真は最大10枚までアップロードできます。|Puedes subir hasta 10 fotos.
+사진을 확인해 주세요. (본인 사진, 10장까지)|Please check the photos (your own, up to 10).|写真を確認してください（本人の写真、10枚まで）。|Revisa las fotos (tuyas, hasta 10).
+`.trim().split('\n').map(row=>row.split('|')));

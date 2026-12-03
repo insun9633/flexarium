@@ -82,7 +82,21 @@ const order=['전체','시계','가방','주얼리','게임','디저트','식사
 let rankCat='전체',fromRank=false,current='전체',last=null,lastView=null;const votes={},comments={},commentCache={};
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const isUser=r=>Boolean(r&&r[12]);
-const ownImage=r=>r[12]?.images?.[0]||null;
+const ownImage=r=>r[12]?.images?.[0]||null;   // 첫 장 = 대표 사진
+const imagesOf=r=>r[12]?.images||[];
+icons.photo='M3 7h4l2-3h6l2 3h4v13H3z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z';
+const photoCount=n=>n>1?'<span class="photoCount">'+ico('photo')+n+'</span>':'';
+// 여러 장이면 옆으로 넘겨 보는 사진 묶음 (휴대폰은 밀어서, PC는 ‹ › 버튼)
+function galleryHTML(urls){
+ return '<div class="gallery"><div class="gTrack">'+urls.map((u,i)=>'<img class="photo" alt="" '+(i?'loading="lazy" ':'')+'src="'+esc(u)+'">').join('')+'</div><span class="gCount">1 / '+urls.length+'</span><button type="button" class="gNav gPrev" aria-label="'+esc(T('이전 사진'))+'">‹</button><button type="button" class="gNav gNext" aria-label="'+esc(T('다음 사진'))+'">›</button></div>';
+}
+function bindGalleries(root=document){
+ root.querySelectorAll('.gallery').forEach(g=>{const tr=g.querySelector('.gTrack'),n=tr.children.length,c=g.querySelector('.gCount');
+  tr.onscroll=()=>{c.textContent=Math.min(n,Math.round(tr.scrollLeft/tr.clientWidth)+1)+' / '+n};
+  g.querySelector('.gPrev').onclick=()=>tr.scrollBy({left:-tr.clientWidth,behavior:'smooth'});
+  g.querySelector('.gNext').onclick=()=>tr.scrollBy({left:tr.clientWidth,behavior:'smooth'})});
+}
+const coverOrGallery=(r)=>{const imgs=imagesOf(r);return imgs.length>1?galleryHTML(imgs.map(Vault.imageUrl)):visual(r)};
 function visual(r){
  const img=ownImage(r);
  if(img)return '<img class="photo" alt="" loading="lazy" decoding="async" src="'+esc(Vault.imageUrl(img))+'" onerror="this.remove()">';
@@ -105,7 +119,7 @@ function openSheet(t,html){$('#mt').textContent=t;$('#body').innerHTML=html;if(!
 window.addEventListener('popstate',()=>{if(ignorePop){ignorePop=false;return}if($('#sheet').open)$('#sheet').close()});
 $('#sheet').addEventListener('close',()=>setTimeout(()=>{if(!$('#sheet').open&&history.state?.bvSheet){ignorePop=true;history.back()}},0));
 function closeSheet(){if($('#sheet').open)$('#sheet').close();fromRank=false}
-const ERR={NO_SESSION:'세션이 없습니다. 다시 시도해 주세요.',TERMS_REQUIRED:'약관 확인이 필요합니다.',INVALID_EMAIL:'이메일 형식을 확인해 주세요.',INVALID_NICKNAME:'닉네임은 글자·숫자 2~10자로, 공백과 기호 없이 입력해 주세요.',BANNED_NICKNAME:'사용할 수 없는 단어가 들어 있습니다.',NICKNAME_TAKEN:'이미 사용 중인 닉네임입니다.',CODE_WRONG:'코드가 맞지 않습니다.',CODE_EXPIRED:'코드가 만료됐습니다. 코드를 다시 받아 주세요.',CODE_REISSUE:'입력 횟수를 넘었습니다. 코드를 다시 받아 주세요.',CODE_TOO_SOON:'잠시 후 다시 요청해 주세요.',INVALID_TITLE:'카드 이름을 1~60자로 입력해 주세요.',INVALID_BODY:'내용을 1~500자로 입력해 주세요.',FORBIDDEN:'권한이 없습니다.',NOT_FOUND:'게시글을 찾을 수 없습니다.',LOGIN_REQUIRED:'계정 연결이 필요합니다.',ALREADY_REPORTED:'이미 신고한 게시글입니다.',IMAGE_MEMBERS_ONLY:'사진은 회원만 올릴 수 있습니다.',IMAGE_INVALID:'사진을 확인해 주세요. (본인 사진, 1장까지)',IMAGE_TYPE:'이미지 파일만 올릴 수 있습니다.',UPLOAD_FAILED:'사진을 올리지 못했습니다.',STORAGE_FULL:'이 기기의 저장 공간이 부족합니다. (체험 모드)',NETWORK:'서버에 연결하지 못했습니다. 작성 내용은 초안으로 보관했습니다.',SERVER_ONLY:'실서비스에서는 광고 서버 확인 후 지급됩니다.'};
+const ERR={IMAGE_TOO_MANY:'사진은 최대 10장까지 올릴 수 있습니다.',NO_SESSION:'세션이 없습니다. 다시 시도해 주세요.',TERMS_REQUIRED:'약관 확인이 필요합니다.',INVALID_EMAIL:'이메일 형식을 확인해 주세요.',INVALID_NICKNAME:'닉네임은 글자·숫자 2~10자로, 공백과 기호 없이 입력해 주세요.',BANNED_NICKNAME:'사용할 수 없는 단어가 들어 있습니다.',NICKNAME_TAKEN:'이미 사용 중인 닉네임입니다.',CODE_WRONG:'코드가 맞지 않습니다.',CODE_EXPIRED:'코드가 만료됐습니다. 코드를 다시 받아 주세요.',CODE_REISSUE:'입력 횟수를 넘었습니다. 코드를 다시 받아 주세요.',CODE_TOO_SOON:'잠시 후 다시 요청해 주세요.',INVALID_TITLE:'카드 이름을 1~60자로 입력해 주세요.',INVALID_BODY:'내용을 1~500자로 입력해 주세요.',FORBIDDEN:'권한이 없습니다.',NOT_FOUND:'게시글을 찾을 수 없습니다.',LOGIN_REQUIRED:'계정 연결이 필요합니다.',ALREADY_REPORTED:'이미 신고한 게시글입니다.',IMAGE_MEMBERS_ONLY:'사진은 회원만 올릴 수 있습니다.',IMAGE_INVALID:'사진을 확인해 주세요. (본인 사진, 10장까지)',IMAGE_TYPE:'이미지 파일만 올릴 수 있습니다.',UPLOAD_FAILED:'사진을 올리지 못했습니다.',STORAGE_FULL:'이 기기의 저장 공간이 부족합니다. (체험 모드)',NETWORK:'서버에 연결하지 못했습니다. 작성 내용은 초안으로 보관했습니다.',SERVER_ONLY:'실서비스에서는 광고 서버 확인 후 지급됩니다.'};
 const errText=(code,extra={})=>T(ERR[code]||'문제가 생겼습니다. 다시 시도해 주세요.')+(code==='CODE_WRONG'&&extra.remaining!=null?' '+T('(남은 시도 {n}회)',{n:extra.remaining}):'');
 const relTime=ms=>{const s=(Date.now()-ms)/1000,f=new Intl.RelativeTimeFormat(lang,{numeric:'auto'});return s<60?f.format(0,'second'):s<3600?f.format(-Math.floor(s/60),'minute'):s<86400?f.format(-Math.floor(s/3600),'hour'):f.format(-Math.floor(s/86400),'day')};
 const authorOf=r=>{const p=r[12];if(!p)return r[3];return p.author_is_guest||!p.author_name?T('비회원'):'<span data-ugc>'+esc(p.author_name)+'</span>'};
@@ -145,7 +159,7 @@ function banner(label,position){
 // ---------- 카드·피드 ----------
 function card(r){
  const ugc=isUser(r)?' data-ugc':'';
- return '<article class="tile'+(r[12]?.gold?' goldBorder':'')+'"><button class="tilemain" data-act="detail" data-id="'+r[0]+'"><div class="visual">'+visual(r)+'<span class="catlabel storyLead"># '+r[10]+'</span></div><div class="caption"><span class="domainName">'+r[1]+'</span><span class="by">'+authorOf(r)+' · '+timeOf(r)+'</span><h3'+ugc+'>'+esc(r[2])+'</h3><p class="price">'+(r[4]?r[4]+' · ':'')+flexAmount(r)+'</p></div></button><div class="actions">'+recognitionButton(r)+['up','down','comment','share'].map(k=>btn(r,k)).join('')+'</div></article>';
+ return '<article class="tile'+(r[12]?.gold?' goldBorder':'')+'"><button class="tilemain" data-act="detail" data-id="'+r[0]+'"><div class="visual">'+visual(r)+photoCount(imagesOf(r).length)+'<span class="catlabel storyLead"># '+r[10]+'</span></div><div class="caption"><span class="domainName">'+r[1]+'</span><span class="by">'+authorOf(r)+' · '+timeOf(r)+'</span><h3'+ugc+'>'+esc(r[2])+'</h3><p class="price">'+(r[4]?r[4]+' · ':'')+flexAmount(r)+'</p></div></button><div class="actions">'+recognitionButton(r)+['up','down','comment','share'].map(k=>btn(r,k)).join('')+'</div></article>';
 }
 const visibleRows=()=>{const hid=Vault.hiddenSamples();return rows.filter(r=>!hid.includes(r[0]))};
 // 피드는 24개씩 나눠 그리고, 끝에 닿으면 다음 묶음을 붙입니다 (광고 순번은 이어서 4·8·12…)
@@ -204,7 +218,7 @@ function detail(r,original=false){
   :'<div class="ownerbar"><button class="subtle reportbtn" data-act="report" data-id="'+r[0]+'">'+T('신고')+'</button></div>';
  const shortPost=(r[6]||'').length<60&&thread(r).length<2;   // 짧은 글이면 최하단 배너 생략
  openSheet(T('플렉스 카드'),(fromRank?'<button class="subtle" data-act="ranking" data-cat="'+rankCat+'">‹ 랭킹 목록</button>':'')
-  +'<div class="visual'+(p?.gold?' goldBorder':'')+'">'+visual(r)+'</div>'+storyBadge(r)
+  +'<div class="visual'+(p?.gold?' goldBorder':'')+'">'+coverOrGallery(r)+'</div>'+storyBadge(r)
   +'<span class="tagline">'+r[1]+' · '+(p?T(ownImage(r)?'직접 올린 사진':'분야 대표 이미지·그래픽'):'예시 카드 · 분야 대표 이미지·그래픽')+'</span>'+langNote
   +'<h2 class="sheetname" '+(original?'data-original':'')+ugc+'>'+esc(r[2])+'</h2><p class="hint">'+authorOf(r)+(p?' · '+timeOf(r):'')+'</p>'
   +'<div class="amount">'+flexAmount(r,true)+'</div><div class="localOptions">'+currencyPicker()+'</div><p class="hint">'+r[4]+'</p>'
@@ -213,7 +227,7 @@ function detail(r,original=false){
   +(kind(r)==='game'&&!r[11]&&!p?'<p class="tagline">'+gamerank(number(r))+'</p><p class="hint">게임별 결제 누적액 예시</p>':'')
   +banner('본문 하단')+'<div class="actions">'+recognitionButton(r)+['up','down','comment','share'].map(k=>btn(r,k)).join('')+'</div>'+tools
   +threadView(r)+'<section class="related"><h3>같은 분야 이야기</h3>'+relatedStories(r)+'</section>'+(shortPost?'':banner('게시글 최하단')));
- bindReply(r,detail);
+ bindReply(r,detail);bindGalleries($('#body'));
  if(p&&!commentCache[r[0]])loadComments(r).then(()=>{if(last===r&&$('#sheet').open)detail(r,original)});
 }
 function relatedStories(r){
@@ -297,17 +311,40 @@ async function compressImage(file){
 const blobToDataURL=b=>new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(b)});
 const dataURLToBlob=async d=>(await fetch(d)).blob();
 
+// ---------- 사진 여러 장 고르기 (최대 Vault.MAX_IMAGES 장, 첫 장이 대표) ----------
+function photoStripHTML(){return '<div class="photoStrip" id="photoStrip"></div><p class="hint">'+T('사진은 최대 {n}장까지, 첫 장이 대표 사진입니다. 사진이 없으면 분야 대표 이미지가 들어갑니다.',{n:Vault.MAX_IMAGES})+'</p><p class="formerr" id="photoErr" role="alert"></p>'}
+function bindPhotoStrip(list,onChange){
+ const box=$('#photoStrip'),max=Vault.MAX_IMAGES;
+ const draw=()=>{
+  box.innerHTML=list.map((p,i)=>'<div class="thumb'+(i?'':' cover')+'"><img alt="" src="'+esc(p.url)+'">'+(i?'<button type="button" class="mkCover" data-i="'+i+'">'+T('대표로')+'</button>':'<span class="coverTag">'+T('대표')+'</span>')+'<button type="button" class="rmPhoto" data-i="'+i+'" aria-label="'+esc(T('사진 빼기'))+'">✕</button></div>').join('')
+   +(list.length<max?'<label class="thumb addThumb"><input type="file" accept="image/*" multiple id="photoFiles" aria-label="'+esc(T('사진 올리기'))+'"><span>＋</span><small>'+list.length+' / '+max+'</small></label>':'');
+  const inp=$('#photoFiles');
+  if(inp)inp.onchange=async e=>{
+   const files=[...e.target.files];e.target.value='';const room=max-list.length,take=files.slice(0,room);let bad=0;$('#photoErr').textContent=T('사진 준비 중…');
+   for(const f of take){try{const blob=await compressImage(f);list.push({blob,url:URL.createObjectURL(blob)})}catch{bad++}}
+   const notes=[];if(files.length>room)notes.push(T('최대 {n}장까지 올릴 수 있어요. {k}장만 추가했습니다.',{n:max,k:take.length-bad}));if(bad)notes.push(errText('IMAGE_TYPE'));
+   $('#photoErr').textContent=notes.join(' ');draw();onChange();
+  };
+  box.querySelectorAll('.rmPhoto').forEach(b=>b.onclick=()=>{const [p]=list.splice(+b.dataset.i,1);if(p.blob)URL.revokeObjectURL(p.url);draw();onChange()});
+  box.querySelectorAll('.mkCover').forEach(b=>b.onclick=()=>{const [p]=list.splice(+b.dataset.i,1);list.unshift(p);draw();onChange()});
+ };
+ draw();
+}
+
 // ---------- 카드 만들기: 작성 → 미리보기 → 등록. 실패하면 초안(사진 포함) 보존 ----------
 const DRAFT_KEY='bv2.draft';
 const loadDraft=()=>{try{return JSON.parse(localStorage.getItem(DRAFT_KEY)||'null')}catch{return null}};
-const saveDraft=d=>{try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d));return true}catch{return false}};
-const clearDraft=()=>{try{localStorage.removeItem(DRAFT_KEY)}catch{}};
+const saveDraft=d=>{const {photos,...text}=d;Vault.draftPhotos.save((photos||[]).map(p=>p.blob).filter(Boolean));try{localStorage.setItem(DRAFT_KEY,JSON.stringify(text));return true}catch{return false}};
+const clearDraft=()=>{try{localStorage.removeItem(DRAFT_KEY)}catch{}Vault.draftPhotos.clear()};
+async function restoreDraft(){const d=loadDraft();if(!d)return null;const blobs=await Vault.draftPhotos.load();
+ if(d.photo&&!blobs.length)blobs.push(await dataURLToBlob(d.photo));   // 이전 형식(사진 1장) 초안
+ d.photos=blobs.map(b=>({blob:b,url:URL.createObjectURL(b)}));delete d.photo;return d}
 function detectLang(text){if(/[가-힣]/.test(text))return 'ko';if(/[぀-ヿ]/.test(text))return 'ja';if(/[ñ¿¡áéíóú]|\b(el|la|los|las|de|que|por|una|mi)\b/i.test(text))return 'es';if(/[a-z]/i.test(text))return 'en';return lang}
 let form=null;   // 작성 중인 카드
 function create(prefill){
  lastView=()=>create(form);const member=Vault.isMember(),rights=Vault.rights();
  // 분야·태그·금액 유형은 미리 골라 두지 않습니다 (무심코 잘못 등록하지 않도록). 필터로 고른 값이 있으면 그 값을 씁니다
- form=Object.assign({tag:selectedTag||'',category:current!=='전체'?current:'',title:'',body:'',country:country!=='ALL'?country:'KR',lang:lang,langTouched:false,currency:displayCurrency,amount:'',amountType:'',isPublic:true,gold:false,photo:null},prefill||{});
+ form=Object.assign({tag:selectedTag||'',category:current!=='전체'?current:'',title:'',body:'',country:country!=='ALL'?country:'KR',lang:lang,langTouched:false,currency:displayCurrency,amount:'',amountType:'',isPublic:true,gold:false,photos:[]},prefill||{});
  const draft=!prefill&&loadDraft();
  openSheet('카드 만들기',(draft?'<div class="draftBar"><span>'+T('작성 중이던 초안이 있습니다.')+'</span><button type="button" class="subtle" data-act="loaddraft">'+T('불러오기')+'</button><button type="button" class="linkbtn" data-act="cleardraft">'+T('삭제')+'</button></div>':'')
  +'<form id="write" novalidate>'
@@ -315,8 +352,8 @@ function create(prefill){
  +'<label class="formlabel" for="storyText">한 줄 사연 (선택)</label><textarea class="field" maxlength="280" id="storyText">'+esc(form.body)+'</textarea>'
  +'<label class="formlabel" for="category">분야</label><select class="field" id="category"><option value="">'+T('분야 선택')+'</option>'+order.slice(1).map(c=>'<option value="'+c+'" '+(c===form.category?'selected':'')+'>'+c+'</option>').join('')+'</select><p class="formerr" id="catErr"></p>'
  +'<div id="sphoto" class="visual"></div>'
- +(member?'<div class="photoBtns"><label class="subtle filebtn"><span id="photoPickLabel"></span><input type="file" id="photoFile" accept="image/*"></label><button type="button" class="subtle" id="photoRemove">'+T('사진 빼기')+'</button></div><p class="hint">'+T('사진을 올리지 않으면 분야 대표 이미지가 들어갑니다.')+'</p>':'<p class="hint">'+T('사진 올리기는 회원 전용입니다. 지금은 분야 대표 이미지가 들어갑니다.')+' <button type="button" class="linkbtn" data-act="login">'+T('이메일로 로그인·가입')+'</button></p>')
- +'<p class="formerr" id="photoErr" role="alert"></p>'
+ +(member?photoStripHTML():'<p class="hint">'+T('사진 올리기는 회원 전용입니다. 지금은 분야 대표 이미지가 들어갑니다.')+' <button type="button" class="linkbtn" data-act="login">'+T('이메일로 로그인·가입')+'</button></p>')
+ +(member?'':'<p class="formerr" id="photoErr" role="alert"></p>')
  +'<fieldset class="writeTags" id="tagSet"><legend>플렉스 태그 (1개 필수)</legend><div class="tagChoices allTags">'+storyChoices(form.tag||'-')+'</div><p class="formerr" id="tagErr"></p></fieldset>'
  +'<div class="formgrid"><label class="formlabel">'+T('게시 국가')+'<select class="field" id="pCountry"><option value="">'+T('미지정')+'</option>'+COUNTRY_CODES.map(c=>'<option value="'+c+'" '+(c===form.country?'selected':'')+'>'+T(countryNames[c])+'</option>').join('')+'</select></label>'
  +'<label class="formlabel">'+T('원문 언어')+'<select class="field" id="pLang">'+langs.map(l=>'<option value="'+l+'" '+(l===form.lang?'selected':'')+'>'+LANG_NAMES[l]+'</option>').join('')+'</select></label></div>'
@@ -328,14 +365,9 @@ function create(prefill){
  +'<label class="checkline"><input id="pGold" type="checkbox" '+(form.gold?'checked':'')+'> '+(rights.gold?T('금테두리 적용 (구독 중)'):T('광고 영상 보고 이 글에 금테두리 1회 적용'))+'</label>'
  +'<p class="formerr" id="writeErr" role="alert"></p><button class="gold wide">카드 미리보기</button></form>');
  const photoView=()=>{const box=$('#sphoto'),c=$('#category').value,sample=[fieldKeyOf(c)+':u-x',c,'','','','0','',0,0,0,'',false,{images:[]}];
-  box.innerHTML=form.photo?'<img class="photo" alt="" src="'+form.photo+'">':c?visual(sample):'<div class="fieldArt"><span>'+T('분야를 고르면 대표 이미지가 보입니다.')+'</span></div>';
-  if(member){$('#photoPickLabel').textContent=T(form.photo?'사진 바꾸기':'사진 올리기');$('#photoRemove').hidden=!form.photo}};
+  box.innerHTML=form.photos.length?'<img class="photo" alt="" src="'+esc(form.photos[0].url)+'">'+photoCount(form.photos.length):c?visual(sample):'<div class="fieldArt"><span>'+T('분야를 고르면 대표 이미지가 보입니다.')+'</span></div>'};
  photoView();$('#category').onchange=()=>{$('#catErr').textContent='';photoView()};
- if(member){
-  $('#photoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#photoErr').textContent='';
-   try{form.photo=await blobToDataURL(await compressImage(f));photoView()}catch{$('#photoErr').textContent=errText('IMAGE_TYPE')}};
-  $('#photoRemove').onclick=()=>{form.photo=null;photoView()};
- }
+ if(member)bindPhotoStrip(form.photos,photoView);
  // 원문 언어는 입력한 글에서 감지하되, 작성자가 바꾼 뒤에는 그대로 둡니다
  const autoLang=()=>{if(!form.langTouched)$('#pLang').value=detectLang($('#title').value+' '+$('#storyText').value)};
  $('#title').oninput=autoLang;$('#storyText').oninput=autoLang;$('#pLang').onchange=()=>form.langTouched=true;
@@ -356,19 +388,22 @@ function previewDraft(){
  lastView=previewDraft;
  const meta={amount:form.amount===''?null:Number(form.amount),currency:form.currency,is_loss:(form.amountType||'').includes('손실'),images:[],gold:form.gold&&Vault.rights().gold};
  const fake=[fieldKeyOf(form.category)+':u-preview',form.category,form.title,'',form.amountType,'0',form.body,0,0,0,form.tag,false,meta];
- openSheet('게시 미리보기','<div class="visual'+(form.gold?' goldBorder':'')+'">'+(form.photo?'<img class="photo" alt="" src="'+form.photo+'">':visual(fake))+'</div><div class="tagline"># '+form.tag+' · '+form.category+' · '+T(form.country?countryNames[form.country]:'미지정')+' · '+LANG_NAMES[form.lang]+'</div><h2 data-ugc>'+esc(form.title)+'</h2>'+(form.body?'<p data-ugc>'+esc(form.body)+'</p>':'')
+ openSheet('게시 미리보기','<div class="visual'+(form.gold?' goldBorder':'')+'">'+(form.photos.length>1?galleryHTML(form.photos.map(p=>p.url)):form.photos.length?'<img class="photo" alt="" src="'+esc(form.photos[0].url)+'">':visual(fake))+'</div><div class="tagline"># '+form.tag+' · '+form.category+' · '+T(form.country?countryNames[form.country]:'미지정')+' · '+LANG_NAMES[form.lang]+'</div><h2 data-ugc>'+esc(form.title)+'</h2>'+(form.body?'<p data-ugc>'+esc(form.body)+'</p>':'')
  +'<div class="amount">'+(form.isPublic&&meta.amount!=null?flexAmount(fake,false):T('금액 비공개'))+'</div>'+(form.amountType?'<p class="hint">'+form.amountType+'</p>':'')
  +'<p class="formerr" id="postErr" role="alert"></p><button class="gold wide" id="postGo">'+T('등록하기')+'</button><button class="row" data-act="backtoform">'+T('수정하기')+'</button>');
- $('#postGo').onclick=()=>requireTerms(publish);
+ bindGalleries($('#body'));$('#postGo').onclick=()=>requireTerms(publish);
 }
 async function publish(){
  const b=$('#postGo');if(b){b.disabled=true;b.textContent=T('등록 중…')}
  saveDraft(form);   // 실패해도 초안이 남도록 먼저 보관
  const input={requestKey:form.requestKey||(form.requestKey=Vault.newKey()),country:form.country,lang:form.lang,category:fieldKeyOf(form.category),tag:tagIdOf(form.tag),
   title:form.title,body:form.body,amount:form.amount===''?null:Number(form.amount),currency:form.currency,amountType:form.amountType||null,isLoss:(form.amountType||'').includes('손실'),amountPublic:form.isPublic};
- if(form.photo&&Vault.isMember()){
-  if(!form.photoPath){const up=await Vault.uploadImage(await dataURLToBlob(form.photo));if(!up.ok)return postFail(up.error);form.photoPath=up.path}
-  input.images=[form.photoPath];
+ if(form.photos.length&&Vault.isMember()){
+  for(let i=0;i<form.photos.length;i++){const ph=form.photos[i];if(ph.path)continue;
+   if(b)b.textContent=T('사진 올리는 중 ({i}/{n})',{i:i+1,n:form.photos.length});
+   const up=await Vault.uploadImage(ph.blob);if(!up.ok)return postFail(up.error);ph.path=up.path}
+  if(b)b.textContent=T('등록 중…');
+  input.images=form.photos.map(ph=>ph.path);
  }
  const res=await Vault.createPost(input);
  if(!res.ok)return postFail(res.error);
@@ -392,21 +427,26 @@ function rewardVideo(postId){
 
 // ---------- 내 글 수정·삭제 (비회원은 같은 기기의 익명 세션에서만) ----------
 function editPost(r){
- const p=r[12],member=Vault.isMember();let photo=ownImage(r)?Vault.imageUrl(ownImage(r)):null,newBlob=null,removed=false;
+ const p=r[12],member=Vault.isMember()&&p.user_id===Vault.me()?.id,list=(p.images||[]).map(path=>({path,url:Vault.imageUrl(path)}));
  lastView=()=>editPost(r);
- openSheet(T('카드 수정'),'<form id="editForm"><div id="ephoto" class="visual"></div>'+(member?'<div class="photoBtns"><label class="subtle filebtn"><span id="ePickLabel"></span><input type="file" id="ePhotoFile" accept="image/*"></label><button type="button" class="subtle" id="ePhotoRemove">'+T('사진 빼기')+'</button></div>':'')
+ openSheet(T('카드 수정'),'<form id="editForm"><div id="ephoto" class="visual"></div>'+(member?photoStripHTML():'')
  +'<label class="formlabel" for="etitle">카드 이름</label><input class="field" id="etitle" required maxlength="60" value="'+esc(p.title)+'"><label class="formlabel" for="ebody">한 줄 사연 (선택)</label><textarea class="field" id="ebody" maxlength="280">'+esc(p.body)+'</textarea><p class="formerr" id="editErr" role="alert"></p><button class="gold">'+T('수정 완료')+'</button> <button type="button" class="subtle" data-act="detail" data-id="'+r[0]+'">'+T('취소')+'</button></form>');
- const show=()=>{$('#ephoto').innerHTML=photo?'<img class="photo" alt="" src="'+esc(photo)+'">':visual([r[0],r[1],'','','','0','',0,0,0,'',false,{images:[]}]);if(member){$('#ePickLabel').textContent=T(photo?'사진 바꾸기':'사진 올리기');$('#ePhotoRemove').hidden=!photo}};show();
- if(member){
-  $('#ePhotoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{newBlob=await compressImage(f);photo=URL.createObjectURL(newBlob);removed=false;show()}catch{$('#editErr').textContent=errText('IMAGE_TYPE')}};
-  $('#ePhotoRemove').onclick=()=>{photo=null;newBlob=null;removed=true;show()};
- }
+ const show=()=>{$('#ephoto').innerHTML=list.length?'<img class="photo" alt="" src="'+esc(list[0].url)+'">'+photoCount(list.length):visual([r[0],r[1],'','','','0','',0,0,0,'',false,{images:[]}])};show();
+ if(member)bindPhotoStrip(list,show);
  $('#editForm').onsubmit=async e=>{
-  e.preventDefault();const patch={title:$('#etitle').value.trim(),body:$('#ebody').value.trim()};let uploaded=null;
-  if(newBlob){const up=await Vault.uploadImage(newBlob);if(!up.ok){$('#editErr').textContent=errText(up.error);return}uploaded=up.path;patch.images=[up.path]}else if(removed)patch.images=[];
+  e.preventDefault();const b=e.submitter||$('#editForm button.gold');const patch={title:$('#etitle').value.trim(),body:$('#ebody').value.trim()};const uploaded=[];
+  const before=(p.images||[]).join('|');
+  if(member){
+   b.disabled=true;
+   for(let i=0;i<list.length;i++){const ph=list[i];if(ph.path)continue;b.textContent=T('사진 올리는 중 ({i}/{n})',{i:i+1,n:list.length});
+    const up=await Vault.uploadImage(ph.blob);if(!up.ok){b.disabled=false;b.textContent=T('수정 완료');Vault.removeImages(uploaded);list.forEach(x=>{if(uploaded.includes(x.path))delete x.path});$('#editErr').textContent=errText(up.error);return}
+    ph.path=up.path;uploaded.push(up.path)}
+   b.disabled=false;b.textContent=T('수정 완료');
+   const after=list.map(x=>x.path);if(after.join('|')!==before)patch.images=after;
+  }
   const res=await Vault.updatePost(p.id,patch);
-  if(!res.ok){if(uploaded)Vault.removeImages([uploaded]);$('#editErr').textContent=errText(res.error);return}
-  if(patch.images)Vault.removeImages((p.images||[]).filter(x=>!patch.images.includes(x)));
+  if(!res.ok){Vault.removeImages(uploaded);$('#editErr').textContent=errText(res.error);return}
+  if(patch.images)Vault.removeImages((p.images||[]).filter(x=>!patch.images.includes(x)));   // 뺀 사진 파일 정리
   delete commentCache[r[0]];await loadPosts();msg(T('수정했습니다'));detail(rows.find(x=>x[12]?.id===p.id));
  };
 }
@@ -543,7 +583,7 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b
  else if(a==='up'||a==='down'){requireTerms(()=>{votes[r[0]]=votes[r[0]]===a?null:a;render();if($('#sheet').open&&last===r)detail(r);saveReaction(r)})}
  else if(a==='share'){lastView=null;openSheet('공유 미리보기','<div class="visual">'+visual(r)+'</div>'+storyBadge(r)+'<h2'+(isUser(r)?' data-ugc':'')+'>'+esc(r[2])+'</h2><p class="price">'+flexAmount(r)+'</p><p class="hint">공유 링크를 열면 이 게시글로 바로 이동합니다.</p><a class="row" href="?lang='+lang+'&amp;post='+encodeURIComponent(r[0])+'">공유 링크 열기 ↗</a>')}
  else if(a==='create'){create()}
- else if(a==='loaddraft'){const d=loadDraft();if(d)create(d)}
+ else if(a==='loaddraft'){restoreDraft().then(d=>{if(d)create(d)})}
  else if(a==='cleardraft'){clearDraft();create()}
  else if(a==='backtoform'){create(form)}
  else if(a==='login')authSheet();
