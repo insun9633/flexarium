@@ -106,19 +106,55 @@ function visual(r){
 
 // ---------- 알림 (열린 시트 위에도 보이도록 popover 사용) ----------
 const canPop='showPopover' in HTMLElement.prototype;
-function pop(el,show){el.classList.toggle('atTop',$('#sheet').open);if(!canPop)return;try{if(el.matches(':popover-open'))el.hidePopover();if(show)el.showPopover()}catch{}}
+function pop(el,show){el.classList.toggle('atTop',sheetIsOpen());if(!canPop)return;try{if(el.matches(':popover-open'))el.hidePopover();if(show)el.showPopover()}catch{}}
 function msg(t){const el=$('#toast');el.textContent=t;pop(el,true);clearTimeout(msg.timer);msg.timer=setTimeout(()=>{el.textContent='';pop(el,false)},2600)}
 function actionToast(text,label,onClick,ms=5000){
  const el=$('#actionToast');el.innerHTML='<span>'+esc(text)+'</span><button type="button" class="gold small" id="atGo">'+esc(label)+'</button><button type="button" id="atX" aria-label="'+esc(T('닫기'))+'">✕</button>';
  el.hidden=false;pop(el,true);const hide=()=>{el.hidden=true;pop(el,false)};
  $('#atGo').onclick=()=>{hide();onClick()};$('#atX').onclick=hide;clearTimeout(actionToast.timer);actionToast.timer=setTimeout(hide,ms);
 }
-// 휴대폰 뒤로가기: 열린 화면(시트)만 닫고 페이지는 그대로 (시트를 열 때 방문 기록을 하나 추가)
-let ignorePop=false;
-function openSheet(t,html){$('#mt').textContent=t;$('#body').innerHTML=html;if(!$('#sheet').open){$('#sheet').showModal();if(!history.state?.bvSheet)history.pushState({bvSheet:true},'')}$('#sheet').scrollTop=0}
-window.addEventListener('popstate',()=>{if(ignorePop){ignorePop=false;return}if($('#sheet').open)$('#sheet').close()});
+// =====================================================================
+// 화면(시트) 전환: 앱처럼 부드럽게
+//  · 열기: 아래에서 위로 / 닫기: 아래로 (손잡이를 끌어내려도 닫힘)
+//  · 시트 안에서 다른 화면으로: 앞으로 가면 오른쪽에서, 뒤로(‹·취소·수정하기) 가면 왼쪽에서
+//  · 같은 화면을 다시 그릴 때(좋아요, 댓글 등록 등)는 움직이지 않음
+//  · 휴대폰 뒤로가기는 열린 화면만 닫음 (시트를 열 때 방문 기록 하나 추가)
+// =====================================================================
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let ignorePop=false,closingTimer=null,navHint=null;
+const sheetIsOpen=()=>$('#sheet').open&&!closingTimer;
+const setNav=dir=>{navHint={dir,at:Date.now()}};
+function openSheet(t,html){
+ const d=$('#sheet'),body=$('#body'),wasOpen=sheetIsOpen(),wasClosing=Boolean(closingTimer),prevTitle=$('#mt').textContent;
+ if(wasClosing){clearTimeout(closingTimer);closingTimer=null;d.classList.remove('closing');d.style.transform='';d.style.transition=''}
+ const hint=navHint&&Date.now()-navHint.at<1500?navHint.dir:null;navHint=null;
+ const dir=(wasOpen||wasClosing)?(hint||(prevTitle!==t?'fwd':null)):null;
+ $('#mt').textContent=t;body.innerHTML=html;
+ if(!d.open){d.showModal();if(!history.state?.bvSheet)history.pushState({bvSheet:true},'')}
+ if(dir&&!reduceMotion.matches){body.classList.remove('slideFwd','slideBack');void body.offsetWidth;body.classList.add(dir==='back'?'slideBack':'slideFwd')}
+ d.scrollTop=0;
+}
+function finishClose(){const d=$('#sheet');closingTimer=null;d.classList.remove('closing');d.style.transform='';d.style.transition='';if(d.open)d.close()}
+function animateClose(fromDrag){
+ const d=$('#sheet');if(!d.open||closingTimer)return;
+ if(reduceMotion.matches){finishClose();return}
+ if(fromDrag){d.style.transition='transform .2s ease-in';d.style.transform='translateY(100%)'}else d.classList.add('closing');
+ closingTimer=setTimeout(finishClose,fromDrag?200:230);
+}
+function closeSheet(){animateClose();fromRank=false}
+window.addEventListener('popstate',()=>{if(ignorePop){ignorePop=false;return}if($('#sheet').open)animateClose()});
 $('#sheet').addEventListener('close',()=>setTimeout(()=>{if(!$('#sheet').open&&history.state?.bvSheet){ignorePop=true;history.back()}},0));
-function closeSheet(){if($('#sheet').open)$('#sheet').close();fromRank=false}
+$('#sheet').addEventListener('cancel',e=>{e.preventDefault();closeSheet()});   // Esc 키도 부드럽게
+// 버튼을 누를 때 어느 방향으로 넘어갈지 미리 정해 둠
+const NAV_ACTS=new Set(['detail','comments','ranking','rankdetail','editpost','delpost','report','login','mine','right','ads','create','loaddraft','langsheet','explore','share','notice']);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+ if(b.classList.contains('navback')||a==='backtoform'||/^‹/.test(b.textContent.trim()))setNav('back');else if(NAV_ACTS.has(a))setNav('fwd')},true);
+// 휴대폰: 시트 머리를 아래로 끌어내리면 닫힘
+(()=>{const d=$('#sheet'),h=$('.sheethead');let y0=null,dy=0;
+ h.addEventListener('touchstart',e=>{if(!window.matchMedia('(max-width:720px)').matches)return;y0=e.touches[0].clientY;dy=0;d.style.transition='none'},{passive:true});
+ h.addEventListener('touchmove',e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);d.style.transform='translateY('+dy+'px)'},{passive:true});
+ h.addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(dy>90){animateClose(true);fromRank=false}else{d.style.transition='transform .2s ease-out';d.style.transform=''}});
+})();
 const ERR={IMAGE_TOO_MANY:'사진은 최대 10장까지 올릴 수 있습니다.',NO_SESSION:'세션이 없습니다. 다시 시도해 주세요.',TERMS_REQUIRED:'약관 확인이 필요합니다.',INVALID_EMAIL:'이메일 형식을 확인해 주세요.',INVALID_NICKNAME:'닉네임은 글자·숫자 2~10자로, 공백과 기호 없이 입력해 주세요.',BANNED_NICKNAME:'사용할 수 없는 단어가 들어 있습니다.',NICKNAME_TAKEN:'이미 사용 중인 닉네임입니다.',CODE_WRONG:'코드가 맞지 않습니다.',CODE_EXPIRED:'코드가 만료됐습니다. 코드를 다시 받아 주세요.',CODE_REISSUE:'입력 횟수를 넘었습니다. 코드를 다시 받아 주세요.',CODE_TOO_SOON:'잠시 후 다시 요청해 주세요.',INVALID_TITLE:'카드 이름을 1~60자로 입력해 주세요.',INVALID_BODY:'내용을 1~500자로 입력해 주세요.',FORBIDDEN:'권한이 없습니다.',NOT_FOUND:'게시글을 찾을 수 없습니다.',LOGIN_REQUIRED:'계정 연결이 필요합니다.',ALREADY_REPORTED:'이미 신고한 게시글입니다.',IMAGE_MEMBERS_ONLY:'사진은 회원만 올릴 수 있습니다.',IMAGE_INVALID:'사진을 확인해 주세요. (본인 사진, 10장까지)',IMAGE_TYPE:'이미지 파일만 올릴 수 있습니다.',UPLOAD_FAILED:'사진을 올리지 못했습니다.',STORAGE_FULL:'이 기기의 저장 공간이 부족합니다. (체험 모드)',NETWORK:'서버에 연결하지 못했습니다. 작성 내용은 초안으로 보관했습니다.',SERVER_ONLY:'실서비스에서는 광고 서버 확인 후 지급됩니다.'};
 const errText=(code,extra={})=>T(ERR[code]||'문제가 생겼습니다. 다시 시도해 주세요.')+(code==='CODE_WRONG'&&extra.remaining!=null?' '+T('(남은 시도 {n}회)',{n:extra.remaining}):'');
 const relTime=ms=>{const s=(Date.now()-ms)/1000,f=new Intl.RelativeTimeFormat(lang,{numeric:'auto'});return s<60?f.format(0,'second'):s<3600?f.format(-Math.floor(s/60),'minute'):s<86400?f.format(-Math.floor(s/3600),'hour'):f.format(-Math.floor(s/86400),'day')};
@@ -170,7 +206,7 @@ function activeFilterNames(){
 function render(){
  $('#spot').hidden=country!=='ALL';showWing();$('#tagFilter').innerHTML=storyChips();
  const lf=$('#langFilterWrap');if(lf)lf.hidden=country!=='ALL';
- const key=[country,langFilter,current,selectedTag,onlyNew,$('#sort').value].join('|');if(key!==feedKey){feedKey=key;feedLimit=PAGE}
+ const key=[country,langFilter,current,selectedTag,onlyNew,$('#sort').value].join('|');let changed=false;if(key!==feedKey){changed=Boolean(feedKey);feedKey=key;feedLimit=PAGE}
  let out=visibleRows().filter(regionMatches).filter(r=>(current==='전체'||current===r[1])&&(!selectedTag||r[10]===selectedTag)&&(!onlyNew||r[11]));
  if($('#sort').value==='hot')out.sort((a,b)=>b[7]+b[9]-a[7]-a[9]);
  $('#feedCount').textContent=out.length+'개';
@@ -180,10 +216,12 @@ function render(){
  af.hidden=!names.length;af.innerHTML=names.length?'<span>'+T('필터 적용 중')+'</span><b>'+names.map(esc).join(' · ')+'</b><button class="linkbtn" data-act="resetFilters">'+T('모두 해제')+'</button>':'';
  const sum=$('#settingsSummary');if(sum)sum.textContent=[T(countryNames[country]),LANG_NAMES[lang],displayCurrency].join(' · ');
  const shown=out.slice(0,feedLimit),left=out.length-shown.length;
+ $('#cards').classList.remove('feedIn');   // 더 보기·다시 그리기 때는 움직이지 않음
  $('#cards').innerHTML=shown.map((r,i)=>card(r)+((i+1)%4===0?banner('피드',i+1):'')).join('')
   +(left>0?'<button class="row moreBtn" id="feedMore" data-act="more">'+T('더 보기 ({n}개 남음)',{n:left})+'</button>':'')
   ||'<div class="emptyState"><p class="hint">일치하는 게시글이 없습니다.</p><button class="subtle" data-act="resetFilters">'+T('조건 모두 해제')+'</button></div>';
  watchMore();
+ if(changed&&!reduceMotion.matches){const c=$('#cards');c.classList.remove('feedIn');void c.offsetWidth;c.classList.add('feedIn')}
 }
 // 목록 끝 근처에 오면 자동으로 다음 24개
 const moreObserver='IntersectionObserver' in window?new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))loadMore()},{rootMargin:'600px'}):null;
@@ -228,7 +266,7 @@ function detail(r,original=false){
   +banner('본문 하단')+'<div class="actions">'+recognitionButton(r)+['up','down','comment','share'].map(k=>btn(r,k)).join('')+'</div>'+tools
   +threadView(r)+'<section class="related"><h3>같은 분야 이야기</h3>'+relatedStories(r)+'</section>'+(shortPost?'':banner('게시글 최하단')));
  bindReply(r,detail);bindGalleries($('#body'));
- if(p&&!commentCache[r[0]])loadComments(r).then(()=>{if(last===r&&$('#sheet').open)detail(r,original)});
+ if(p&&!commentCache[r[0]])loadComments(r).then(()=>{if(last===r&&sheetIsOpen())detail(r,original)});
 }
 function relatedStories(r){
  const others=visibleRows().filter(regionMatches).filter(item=>item[1]===r[1]&&item[0]!==r[0]).slice(0,2);
@@ -277,20 +315,20 @@ function commentPage(r){
  last=r;lastView=()=>commentPage(r);
  openSheet(T('댓글'),'<button class="subtle" data-act="detail" data-id="'+r[0]+'">‹ 게시글 보기</button><h2'+(isUser(r)?' data-ugc':'')+'>'+esc(r[2])+'</h2>'+threadView(r));
  bindReply(r,commentPage);
- if(isUser(r)&&!commentCache[r[0]])loadComments(r).then(()=>{if(last===r&&$('#sheet').open)commentPage(r)});
+ if(isUser(r)&&!commentCache[r[0]])loadComments(r).then(()=>{if(last===r&&sheetIsOpen())commentPage(r)});
 }
 
 // ---------- 비회원 약관 확인 (기획서 5쪽: 글·댓글·반응은 약관 확인 후 익명 세션에 귀속) ----------
 function requireTerms(next){
  if(Vault.needsProfile()){authSheet({step:'profile',after:next,note:T('가입을 마치려면 닉네임을 정해 주세요.')});return}
  if(!Vault.needsTerms())return next();
- const back=$('#sheet').open?lastView:null;
+ const back=sheetIsOpen()?lastView:null;
  openSheet(T('커뮤니티 이용 약관'),'<h2>'+T('약관 확인')+'</h2><p class="story">'+T('비회원으로 남긴 글·댓글·반응은 이 기기의 익명 세션에 저장됩니다. 계정을 연결하기 전에 기기를 잃어버리거나 앱을 지우면 복구하기 어렵습니다.')+'</p><p class="hint">'+T('약관 버전 {v}',{v:Vault.TERMS})+'</p><label class="checkline"><input type="checkbox" id="termsOk"> '+T('이용약관과 개인정보 처리방침에 동의합니다.')+'</label><p class="formerr" id="termsErr" role="alert"></p><button class="gold wide" id="termsGo">'+T('동의하고 계속')+'</button><button class="row" data-act="login">'+T('이메일로 로그인·가입')+'</button>');
  $('#termsGo').onclick=async()=>{
   if(!$('#termsOk').checked){$('#termsErr').textContent=T('약관에 동의해 주세요.');return}
   const res=await Vault.acceptTermsAsGuest();
   if(!res.ok){$('#termsErr').textContent=errText(res.error);return}
-  if(back)back();else closeSheet();
+  if(back){setNav('back');back()}else closeSheet();
   next();
  };
 }
@@ -430,7 +468,7 @@ function editPost(r){
  const p=r[12],member=Vault.isMember()&&p.user_id===Vault.me()?.id,list=(p.images||[]).map(path=>({path,url:Vault.imageUrl(path)}));
  lastView=()=>editPost(r);
  openSheet(T('카드 수정'),'<form id="editForm"><div id="ephoto" class="visual"></div>'+(member?photoStripHTML():'')
- +'<label class="formlabel" for="etitle">카드 이름</label><input class="field" id="etitle" required maxlength="60" value="'+esc(p.title)+'"><label class="formlabel" for="ebody">한 줄 사연 (선택)</label><textarea class="field" id="ebody" maxlength="280">'+esc(p.body)+'</textarea><p class="formerr" id="editErr" role="alert"></p><button class="gold">'+T('수정 완료')+'</button> <button type="button" class="subtle" data-act="detail" data-id="'+r[0]+'">'+T('취소')+'</button></form>');
+ +'<label class="formlabel" for="etitle">카드 이름</label><input class="field" id="etitle" required maxlength="60" value="'+esc(p.title)+'"><label class="formlabel" for="ebody">한 줄 사연 (선택)</label><textarea class="field" id="ebody" maxlength="280">'+esc(p.body)+'</textarea><p class="formerr" id="editErr" role="alert"></p><button class="gold">'+T('수정 완료')+'</button> <button type="button" class="subtle navback" data-act="detail" data-id="'+r[0]+'">'+T('취소')+'</button></form>');
  const show=()=>{$('#ephoto').innerHTML=list.length?'<img class="photo" alt="" src="'+esc(list[0].url)+'">'+photoCount(list.length):visual([r[0],r[1],'','','','0','',0,0,0,'',false,{images:[]}])};show();
  if(member)bindPhotoStrip(list,show);
  $('#editForm').onsubmit=async e=>{
@@ -447,12 +485,12 @@ function editPost(r){
   const res=await Vault.updatePost(p.id,patch);
   if(!res.ok){Vault.removeImages(uploaded);$('#editErr').textContent=errText(res.error);return}
   if(patch.images)Vault.removeImages((p.images||[]).filter(x=>!patch.images.includes(x)));   // 뺀 사진 파일 정리
-  delete commentCache[r[0]];await loadPosts();msg(T('수정했습니다'));detail(rows.find(x=>x[12]?.id===p.id));
+  delete commentCache[r[0]];await loadPosts();msg(T('수정했습니다'));setNav('back');detail(rows.find(x=>x[12]?.id===p.id));
  };
 }
 function deletePost(r){
  lastView=()=>deletePost(r);
- openSheet(T('카드 삭제'),'<p class="story">'+T('이 카드를 삭제할까요? 되돌릴 수 없습니다.')+'</p><p class="hint" data-ugc>'+esc(r[2])+'</p><p class="formerr" id="delErr"></p><button class="gold danger" id="delGo">'+T('삭제하기')+'</button> <button class="subtle" data-act="detail" data-id="'+r[0]+'">'+T('취소')+'</button>');
+ openSheet(T('카드 삭제'),'<p class="story">'+T('이 카드를 삭제할까요? 되돌릴 수 없습니다.')+'</p><p class="hint" data-ugc>'+esc(r[2])+'</p><p class="formerr" id="delErr"></p><button class="gold danger" id="delGo">'+T('삭제하기')+'</button> <button class="subtle navback" data-act="detail" data-id="'+r[0]+'">'+T('취소')+'</button>');
  $('#delGo').onclick=async()=>{const res=await Vault.deletePost(r[12].id);if(!res.ok){$('#delErr').textContent=errText(res.error);return}Vault.removeImages(r[12].images||[]);closeSheet();await loadPosts();msg(T('삭제했습니다'))};
 }
 
@@ -487,7 +525,7 @@ function renderAuth(){
   +'<button class="row" data-act="home">가입 없이 둘러보기</button>'+sponsorSlot()+(Vault.mode==='demo'?'<p class="demoNote">'+T('체험 모드 · 계정은 이 브라우저에만 저장됩니다.')+'</p>':''));
   $('#authForm').onsubmit=async e=>{e.preventDefault();const email=$('#authEmail').value.trim(),b=e.submitter||$('#authForm button');b.disabled=true;
    const res=await Vault.requestCode(email);b.disabled=false;if(!res.ok){$('#authErr').textContent=errText(res.error);return}
-   Object.assign(auth,{step:'code',email,expiresAt:res.expiresAt,demoCode:res.demoCode,lastTried:''});renderAuth()};
+   Object.assign(auth,{step:'code',email,expiresAt:res.expiresAt,demoCode:res.demoCode,lastTried:''});setNav('fwd');renderAuth()};
  }else if(auth.step==='code'){
   openSheet(T('로그인'),'<h2>'+T('코드 입력')+'</h2><p class="hint">'+T('{email} 로 보낸 6자리 코드를 입력하세요.',{email:'<b data-ugc>'+esc(auth.email)+'</b>'})+'</p>'
   +(auth.demoCode?'<p class="demoCode">'+T('체험 모드: 메일 대신 여기에 코드를 보여 드립니다')+' <b>'+auth.demoCode+'</b></p>':'')
@@ -495,7 +533,7 @@ function renderAuth(){
   +'<button class="row" id="resend">'+T('코드 다시 받기')+'</button><button class="row" id="changeEmail">'+T('이메일 바꾸기')+'</button>');
   const timer=setInterval(()=>{const el=$('#codeTimer');if(!el){clearInterval(timer);return}const s=Math.max(0,Math.round((auth.expiresAt-Date.now())/1000));el.textContent=T('남은 시간 {t}',{t:Math.floor(s/60)+':'+String(s%60).padStart(2,'0')});if(!s)clearInterval(timer)},500);
   $('#resend').onclick=async()=>{const res=await Vault.requestCode(auth.email);if(!res.ok){$('#codeErr').textContent=errText(res.error);return}Object.assign(auth,{expiresAt:res.expiresAt,demoCode:res.demoCode,lastTried:''});renderAuth();msg(T('새 코드를 보냈습니다. 이전 코드는 더 이상 쓸 수 없습니다.'))};
-  $('#changeEmail').onclick=()=>{auth.step='email';renderAuth()};
+  $('#changeEmail').onclick=()=>{auth.step='email';setNav('back');renderAuth()};
   const ci=$('#authCode');ci.focus();ci.oninput=()=>{ci.value=ci.value.replace(/\D/g,'').slice(0,6);if(ci.value.length===6&&!$('#codeForm button').disabled)$('#codeForm').requestSubmit()};
   // 자동 확인 + 확인 버튼을 같이 눌러도 같은 코드는 한 번만 확인 (시도 횟수 보호)
   $('#codeForm').onsubmit=async e=>{e.preventDefault();const v=$('#authCode').value.trim();if(!v||v===auth.lastTried)return;auth.lastTried=v;const b=e.submitter||$('#codeForm button');b.disabled=true;
@@ -570,17 +608,17 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b
  }else if(a==='rankmode'){
   const inSheet=Boolean(b.closest('#sheet'));rankMode=b.dataset.mode;showWing();if(inSheet)ranking();
   const scope=inSheet?$('#body'):$('#wing');scope.querySelector('[data-mode="'+rankMode+'"]')?.focus({preventScroll:true});
- }else if(a==='tag'){selectedTag=b.dataset.tag;if($('#sheet').open)closeSheet();render();const next=[...$('#tagFilter').children].find(el=>el.dataset.tag===selectedTag);next?.focus({preventScroll:true})}
+ }else if(a==='tag'){selectedTag=b.dataset.tag;if(sheetIsOpen())closeSheet();render();const next=[...$('#tagFilter').children].find(el=>el.dataset.tag===selectedTag);next?.focus({preventScroll:true})}
  else if(a==='ranking'){rankCat=b.dataset.cat||current;ranking()}
  else if(a==='rankdetail'){rankCat=b.dataset.cat||rankCat;fromRank=true;detail(r)}
- else if(a==='home'){closeSheet();current='전체';selectedTag='';onlyNew=false;$('#newStories').checked=false;render();window.scrollTo(0,0)}
- else if(a==='filter'){current=b.dataset.cat;if($('#sheet').open)closeSheet();render();document.querySelector('.feed').scrollIntoView({block:'start'})}
+ else if(a==='home'){closeSheet();current='전체';selectedTag='';onlyNew=false;$('#newStories').checked=false;render();window.scrollTo({top:0,behavior:reduceMotion.matches?'auto':'smooth'})}
+ else if(a==='filter'){current=b.dataset.cat;if(sheetIsOpen())closeSheet();render();document.querySelector('.feed').scrollIntoView({block:'start',behavior:reduceMotion.matches?'auto':'smooth'})}
  else if(a==='more')loadMore();
  else if(a==='resetFilters'){current='전체';selectedTag='';onlyNew=false;$('#newStories').checked=false;country='ALL';langFilter='ALL';$('#country').value='ALL';const l=$('#langFilter');if(l)l.value='ALL';try{localStorage.setItem('vault-country','ALL')}catch{}render()}
  else if(a==='explore'){lastView=null;openSheet('탐색','<h3>플렉스 태그</h3><div class="tagChoices allTags">'+storyChips()+'</div><h3>분야</h3>'+order.map(c=>'<button class="row" data-act="filter" data-cat="'+c+'">'+c+'</button>').join(''))}
  else if(a==='comments')commentPage(r);
  else if(a==='detail')detail(r);
- else if(a==='up'||a==='down'){requireTerms(()=>{votes[r[0]]=votes[r[0]]===a?null:a;render();if($('#sheet').open&&last===r)detail(r);saveReaction(r)})}
+ else if(a==='up'||a==='down'){requireTerms(()=>{votes[r[0]]=votes[r[0]]===a?null:a;render();if(sheetIsOpen()&&last===r)detail(r);saveReaction(r)})}
  else if(a==='share'){lastView=null;openSheet('공유 미리보기','<div class="visual">'+visual(r)+'</div>'+storyBadge(r)+'<h2'+(isUser(r)?' data-ugc':'')+'>'+esc(r[2])+'</h2><p class="price">'+flexAmount(r)+'</p><p class="hint">공유 링크를 열면 이 게시글로 바로 이동합니다.</p><a class="row" href="?lang='+lang+'&amp;post='+encodeURIComponent(r[0])+'">공유 링크 열기 ↗</a>')}
  else if(a==='create'){create()}
  else if(a==='loaddraft'){restoreDraft().then(d=>{if(d)create(d)})}
